@@ -1,216 +1,279 @@
 # GramGains Backend API
 
-A calorie tracking and nutrition management backend service designed specifically for the Indian dietary context. Provides a RESTful API with advanced food search, user profile management, meal tracking, and metabolic calculations.
+> [!WARNING]
+> **Not in Production — Backend Migrated**
+>
+> This repository (`gramgains-backend`) is **no longer in production** and is maintained for historical reference only.
+>
+> All active backend development and production deployments have moved to **`gainsmap-backend`**:
+> - **GitHub Repository:** [https://github.com/purab107/gainsmap-backend](https://github.com/purab107/gainsmap-backend)
+> - **Local Workspace Path:** `D:\Projects\gainsmap\gainsmap-backend`
+
+---
+
+A calorie tracking, nutrition management, and adaptive metabolic backend service designed specifically for the Indian dietary context. Built with Node.js, Express, PostgreSQL, and Prisma ORM.
+
+## Table of Contents
+
+- [Project Overview](#project-overview)
+- [Technology Stack](#technology-stack)
+- [Architecture](#architecture)
+- [Database Design](#database-design)
+- [Core Features](#core-features)
+- [API Reference](#api-reference)
+- [Adaptive Metabolic System](#adaptive-metabolic-system)
+- [Environment Variables](#environment-variables)
+- [Getting Started](#getting-started)
+- [Available Scripts](#available-scripts)
+- [Development Workflow](#development-workflow)
+- [Testing](#testing)
+- [Production Considerations](#production-considerations)
+- [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
+- [License](#license)
+
+---
 
 ## Project Overview
 
-GramGains Backend is a modular monolithic Node.js/Express application that serves as the core data layer for the GramGains calorie tracking platform. The system specialises in handling Indian food databases with support for vernacular language aliases, regional food prefixes, and culturally relevant nutritional tracking. The backend implements a custom food search engine with relevance-based ranking, barcode scanning support, and comprehensive audit tools for maintaining data quality.
+GramGains Backend is a modular monolithic Node.js/Express application that serves as the core API and data layer for the GramGains calorie tracking platform. It specialises in Indian food databases with support for vernacular language aliases, regional food prefixes, and culturally relevant nutritional tracking.
+
+Key capabilities include:
+- A custom two-phase food search engine with relevance-based ranking and barcode lookup
+- Daily meal, water, and body-weight logging with macro calculations
+- Longitudinal nutrition analytics, adherence heatmaps, and trend reporting
+- An 8-phase adaptive metabolic engine for evidence-based calorie target adjustments
+- Data quality audit pipelines for nutritional plausibility and duplicate detection
+
+---
 
 ## Technology Stack
 
 | Layer | Technology |
 |---|---|
-| Runtime | Node.js (v18+) |
-| Framework | Express.js |
-| Database | PostgreSQL (v14+) |
-| ORM | Prisma |
-| Authentication | Better Auth |
-| Language | JavaScript |
-| Dev tooling | Nodemon |
+| **Runtime** | Node.js (v18+) |
+| **Framework** | Express.js (`^4.18.3`) |
+| **Database** | PostgreSQL (v14+) |
+| **ORM** | Prisma (`^5.22.0`) |
+| **Authentication** | Better Auth (`^1.7.4`) |
+| **Media Storage** | Cloudinary (`^2.11.0`) + Multer (`^2.4.0`) |
+| **Data Import** | SheetJS / `xlsx` (`^0.18.5`) |
+| **Testing** | Node.js built-in test runner (`node --test`) |
+| **Dev Tooling** | Nodemon |
+
+---
 
 ## Architecture
 
-The backend follows a modular monolithic architecture with domain-driven design principles:
+The backend follows a modular monolithic architecture organised around domain modules:
 
-```
+```text
 gramgains-backend/
+├── prisma/
+│   ├── schema/                # Multi-file Prisma schema definitions
+│   │   ├── schema.prisma      # Datasource and generator configuration
+│   │   ├── auth.prisma        # Users, sessions, and auth accounts
+│   │   ├── profile.prisma     # User profiles, goals, metabolic targets, weight logs
+│   │   ├── food.prisma        # Food items, nutrition data, serving sizes
+│   │   ├── meal.prisma        # Meal logs and saved meals
+│   │   ├── activity.prisma    # Activity and water logging
+│   │   └── social.prisma      # Social features (favourites)
+│   ├── seed.js                # Database seed script
+│   ├── indb-import.js         # INDB dataset importer
+│   └── openfoodfacts-import.js# Open Food Facts dataset importer
+├── scripts/                   # Standalone audit, benchmark, and analysis scripts
 ├── src/
-│   ├── app.js                 # Express app configuration and middleware setup
-│   ├── server.js              # Server entry point
+│   ├── app.js                 # Express app, CORS, Better Auth, middleware, routes
+│   ├── server.js              # HTTP server entry point
 │   ├── config/
 │   │   ├── auth.js            # Better Auth configuration
 │   │   └── db.js              # Prisma client instance
 │   ├── middlewares/
 │   │   └── auth.js            # Authentication middleware (requireAuth)
 │   ├── modules/               # Domain modules
-│   │   ├── food/              # Food database and search
-│   │   ├── tracker/           # Meal and activity logging
-│   │   ├── dashboard/         # Analytics and summaries
-│   │   ├── profile/           # User profiles and metrics
-│   │   └── saved-meals/       # Saved meal management
-│   └── audit/                 # Data quality audit tools
-├── scripts/                   # Standalone utility scripts
-├── prisma/                    # Database schema and seed scripts
-└── test/                      # Test files
+│   │   ├── adaptive/          # 8-phase adaptive metabolic system & algorithms
+│   │   ├── analytics/         # Overview, trends, and pattern analytics
+│   │   ├── dashboard/         # Daily summary and adherence heatmaps
+│   │   ├── food/              # Food database, barcode lookup, and search engine
+│   │   ├── profile/           # User profiles, email check, metabolic targets
+│   │   ├── saved-meals/       # Reusable saved meal templates
+│   │   ├── tracker/           # Meal, water, and weight logging
+│   │   └── upload/            # Meal image uploads via Multer & Cloudinary
+│   ├── audit/                 # Food & fruit data quality audit framework
+│   └── scripts/               # Internal maintenance scripts (e.g. snapshot recalculation)
+├── test/                      # Unit & integration tests (adaptive, search, audit)
+├── .env.example               # Environment variable template
+└── package.json
 ```
 
 ### Module Structure
 
 Each domain module follows a consistent three-file pattern:
+- **`{module}.routes.js`** — Express router definitions and route-level middleware
+- **`{module}.controller.js`** — Request parsing, validation, and HTTP response formatting
+- **`{module}.service.js`** — Business logic and Prisma database operations
 
-- **`{module}.routes.js`** — Express route definitions
-- **`{module}.controller.js`** — Request handlers and response formatting
-- **`{module}.service.js`** — Business logic and database operations
+---
 
 ## Database Design
 
-### Technology: PostgreSQL with Prisma ORM
+### PostgreSQL with Prisma ORM
 
-The database schema is split across multiple Prisma schema files for maintainability, located in `prisma/schema/`:
+The schema is split across multiple files under `prisma/schema/` for maintainability:
 
 | File | Purpose |
 |---|---|
-| `schema.prisma` | Database connection and generator config |
+| `schema.prisma` | Database connection (`DATABASE_URL`, optional `DIRECT_URL`) and generator config |
 | `auth.prisma` | User authentication and session management |
-| `profile.prisma` | User profiles, goals, metabolic targets, and weight logs |
-| `food.prisma` | Food items, nutritional data, and serving sizes |
+| `profile.prisma` | User profiles, goals, metabolic targets, goal history, and weight logs |
+| `food.prisma` | Food items, nutritional profiles, and serving size conversions |
 | `meal.prisma` | Meal logs and saved meals |
 | `activity.prisma` | Activity and water logging |
 | `social.prisma` | Social features (favourites) |
 
 ### Schema Highlights
 
-- **ACID compliance** via PostgreSQL — referential integrity enforced with foreign keys and cascade rules
-- **Soft delete** on food items (`deletedAt` field) — supports data recovery without permanent loss
-- **Pre-calculated metabolic fields** — `bmr`, `tdee`, `targetCalories`, `targetProtein`, `targetCarbs`, `targetFat`, and `targetFiber` are stored directly on `UserProfile` after each calculation
-- **Native PostgreSQL arrays** for `aliases` (`String[]`) — enables efficient multi-language food lookup
-- **Strategic indexes** on `userId`, `date`, `foodId`, `layer`, `brand`, and `category` to prevent full table scans
-- **Unique constraints** prevent duplicate data (user email, `userId + date` for weight logs, barcode)
-- **Well-typed enums** for `MealType`, `ActivityLevel`, `Goal`, `Gender`, `FoodSource`
+- **ACID compliance** via PostgreSQL with foreign keys and cascade rules
+- **Soft delete** on food items (`deletedAt` field) for non-destructive data recovery
+- **Pre-calculated metabolic fields** (`bmr`, `tdee`, `targetCalories`, `targetProtein`, `targetCarbs`, `targetFat`, `targetFiber`) stored directly on `UserProfile`
+- **Native PostgreSQL arrays** (`String[]`) for multi-language food `aliases`
+- **Strategic indexes** on `userId`, `date`, `foodId`, `layer`, `brand`, and `category`
+- **Unique constraints** on user email, `userId + date` for weight logs, and food barcodes
+- **Typed enums** for `MealType`, `ActivityLevel`, `Goal`, `Gender`, and `FoodSource`
 
 ### Design Trade-offs
 
-**Search is split between DB and application code**
+- **Two-phase food search (DB + JS):** A broad PostgreSQL `ILIKE` query retrieves up to 2,000 candidates, which are then ranked by a custom JavaScript relevance engine (`src/modules/food/food-search.engine.js`). This avoids extra search infrastructure while supporting ~14K food items with domain-specific Indian-language prefix stripping, brand constraint detection, and layer-hierarchy preference. At much larger scale, PostgreSQL native full-text search (`tsvector`/`tsquery`) is the natural upgrade path.
+- **Explicit soft-delete filtering:** Queries reading food items filter on `deletedAt: null` in application/service code rather than via a global Prisma middleware.
+- **Array aliases:** Storing `aliases` as `String[]` enables simple array matching, while element-level constraints (e.g., max alias length) are enforced in application code.
 
-Food search uses a two-phase approach: a broad PostgreSQL `ILIKE` query retrieves up to 2 000 candidates, which are then ranked by a custom JavaScript relevance engine. This keeps the stack simple (no additional services) and is appropriate for the current database size (~14K food items). If the database grows to hundreds of thousands of items, switching to PostgreSQL native full-text search (`tsvector`/`tsquery`) — which is already available in the database — would be the natural next step, with no new infrastructure required.
-
-**Custom relevance engine**
-
-The search engine (`src/modules/food/food-search.engine.js`) is domain-specific by design: it handles Indian-language prefix stripping, brand constraint detection, layer-hierarchy preference, and token-level stemming. This complexity is intentional — a generic search solution would not understand IFCT/INDB naming conventions or the raw vs. prepared vs. branded food hierarchy.
-
-**Soft delete requires consistent filtering**
-
-Every query that reads food items must include `deletedAt: null`. This is an acceptable trade-off for data recoverability. A future improvement would be a Prisma query extension that injects this filter automatically.
-
-**Array aliases limit DB-level validation**
-
-Storing aliases as a `String[]` PostgreSQL array means individual element constraints (e.g. max alias length) cannot be enforced at the database level. Validation must happen in application code.
+---
 
 ## Core Features
 
 ### Food Database & Search
-- **Multi-source database** — IFCT 2017, INDB, Open Food Facts, and user-created entries
-- **Custom relevance engine** — token-based scoring with Indian language prefix support, brand constraint detection, and tier-based ranking
-- **Barcode fast path** — direct barcode lookup before falling back to text search
-- **Three-layer hierarchy** — Layer 1 (raw ingredients) → Layer 2 (prepared recipes) → Layer 3 (branded products)
-- **Serving size management** — multiple units per food with gram-weight conversion
+- **Multi-source database:** IFCT 2017, INDB, Open Food Facts, and user-created entries
+- **Custom relevance engine:** Token-based scoring with Indian-language prefix stripping (`"H. Kela"` → `"kela"`), brand constraint detection, and tier-based ranking
+- **Barcode fast path:** Direct barcode lookup before falling back to text search
+- **Three-layer hierarchy:** Layer 1 (raw ingredients) → Layer 2 (prepared recipes) → Layer 3 (branded products)
+- **Serving size management:** Multiple units per food with gram-weight conversion
 
-### User Management
-- **Authentication** — email/password via Better Auth with session management
-- **Profile system** — personalised metrics based on age, gender, height, weight, and activity level
-- **Goal setting** — weight loss, maintenance, or bulking
-- **Metabolic calculations** — BMR and TDEE computed using the Mifflin-St Jeor equation; results stored on the profile
+### User Management & Onboarding
+- **Authentication:** Email/password authentication and session management via Better Auth
+- **Profile system:** Personalised metrics based on age, gender, height, weight, and activity level
+- **Goal setting:** Weight loss, maintenance, bulking, and body recomposition (`RECOMP`)
+- **Metabolic calculations:** BMR and TDEE computed using the Mifflin-St Jeor equation
 
-### Meal Tracking
-- **Daily logging** — breakfast, lunch, dinner, and snacks with per-entry nutritional calculations
-- **Historical data** — query meal logs by date with full macro breakdown
-- **Water tracking** — daily water intake logging and retrieval
-- **Activity logging** — manual and external activity tracking with calorie burn estimates
+### Meal, Water & Weight Tracking
+- **Daily meal logging:** Breakfast, lunch, dinner, and snacks with per-entry macro calculations
+- **Water tracking:** Daily water intake logging and deletion
+- **Weight tracking:** Daily weight logs with outlier exclusion toggling (`exclude` flag) for adaptive smoothing
 
 ### Analytics & Dashboard
-- **Daily summary** — calorie and macro consumption vs. personal targets
-- **Heatmap data** — adherence overview across a configurable time window
-- **Recent foods** — quick access to frequently logged items
+- **Daily summary:** Calorie and macro consumption compared against personal targets
+- **Adherence heatmap:** Configurable multi-day adherence overview
+- **Deep analytics:** Overview, multi-week trends, and eating pattern insights (`/api/analytics/*`)
+
+### Saved Meals & Media Uploads
+- **Saved meals:** Create reusable meal templates and log all items to the tracker in one request
+- **Image uploads:** Authenticated meal image upload endpoint (`POST /api/upload/image`) using Multer memory storage (5 MB limit; JPEG, PNG, WEBP, GIF) backed by Cloudinary
 
 ### Data Quality & Audit
-- **Audit system** — comprehensive food database validation tools in `src/audit/`
-- **Duplicate detection** — similarity-based duplicate identification
-- **Nutritional validation** — plausibility checks for calorie and macro values
-- **Indian-specific rules** — validation for raw vs. cooked staple foods
+- **Audit framework** in `src/audit/` for nutritional plausibility checks, Indian staple rules (raw vs. cooked), similarity-based duplicate detection, and fruit reference benchmarking
 
-### Adaptive Metabolic System
-- **Intelligent calorie adjustments** — algorithmic TDEE estimation based on real-world weight change data
-- **Multi-week trend analysis** — 21-day observation windows with Holt's linear exponential smoothing
-- **Evidence-based recommendations** — adjusts targets only when sufficient data quality is achieved
-- **Proportional adjustments** — graduated calorie changes based on deviation magnitude (not binary ±150)
-- **Adjustment cooldown** — 14-day minimum gap between accepted calorie changes
-- **Reason code explanations** — structured reasoning for every recommendation decision
-- **Goal history tracking** — complete audit trail of calorie target evolution
-- **Maintenance tolerance band** — ±0.1 kg/week band for maintain goals
-- **RECOMP support** — body recomposition goal mode with multi-signal evaluation
+---
 
-## API Endpoints
+## API Reference
 
 All endpoints are prefixed with `/api`.
 
 ### Authentication
-Better Auth handles all auth endpoints. The handler accepts **all HTTP methods**.
-```
+Better Auth handles all authentication routes and accepts **all HTTP methods**:
+```text
 ALL /api/auth/*
 ```
 
-### Health
-```
+### Health Check *(public)*
+```text
 GET /api/health
 ```
 
-### Food *(public — no authentication required)*
-```
+### Food *(public)*
+```text
 GET  /api/food/search?q={query}&layer={1-3}&category={category}&limit={50}&page={1}
 GET  /api/food/barcode/:barcode
 GET  /api/food/:id
 POST /api/food
 ```
 
-### Tracker *(authenticated)*
+### Profile
+```text
+POST /api/profile/check-email        # Public
+GET  /api/profile                    # Authenticated
+PUT  /api/profile                    # Authenticated
 ```
+
+### Tracker *(authenticated)*
+```text
 GET    /api/tracker/daily?date={YYYY-MM-DD}
 GET    /api/tracker/recent-foods
 POST   /api/tracker/log
 PUT    /api/tracker/log/:id
 DELETE /api/tracker/log/:id
+
 GET    /api/tracker/water
 POST   /api/tracker/water
 DELETE /api/tracker/water/:id
+
+GET    /api/tracker/weight
+POST   /api/tracker/weight
+PUT    /api/tracker/weight/:id/exclude
+DELETE /api/tracker/weight/:id
 ```
 
 ### Dashboard *(authenticated)*
-```
+```text
 GET /api/dashboard/summary?date={YYYY-MM-DD}
 GET /api/dashboard/heatmap?days={90}
 ```
 
-### Profile *(authenticated)*
-```
-GET /api/profile
-PUT /api/profile
+### Analytics *(authenticated)*
+```text
+GET /api/analytics/overview
+GET /api/analytics/trends
+GET /api/analytics/patterns
 ```
 
 ### Adaptive Metabolic System *(authenticated)*
-```
-GET    /api/adaptive/status
-GET    /api/adaptive/check-in?force={true|false}
-POST   /api/adaptive/check-in/apply
-GET    /api/adaptive/goal-history?limit={20}
+```text
+GET  /api/adaptive/status
+GET  /api/adaptive/check-in?force={true|false}
+POST /api/adaptive/check-in/apply
+GET  /api/adaptive/goal-history?limit={20}
 ```
 
 ### Saved Meals *(authenticated)*
-```
+```text
 GET    /api/saved-meals
 GET    /api/saved-meals/:id
 POST   /api/saved-meals
 PUT    /api/saved-meals/:id
 DELETE /api/saved-meals/:id
-POST   /api/saved-meals/:id/log    ← logs all items in a saved meal to the tracker
+POST   /api/saved-meals/:id/log
 ```
 
-## API Response Format
+### Media Upload *(authenticated)*
+```text
+POST /api/upload/image               # multipart/form-data (field: "image", max 5 MB)
+```
+
+### Standard Response Formats
 
 **Success**
 ```json
 {
   "success": true,
-  "data": { }
+  "data": {}
 }
 ```
 
@@ -231,79 +294,79 @@ POST   /api/saved-meals/:id/log    ← logs all items in a saved meal to the tra
   "total": 1500,
   "page": 1,
   "limit": 50,
-  "data": [ ]
+  "data": []
 }
 ```
 
+---
+
 ## Adaptive Metabolic System
 
-The adaptive metabolic system implements an 8-phase loop to intelligently adjust calorie targets based on real-world data.
+The adaptive metabolic system implements an 8-phase loop to recommend evidence-based calorie target adjustments from real-world weight and intake logs.
 
 ### Adaptive Loop Phases
 
-1. **Collect** — Gather raw data (weight logs, meal logs, activity logs, profile)
-2. **Validate** — Filter and validate data (valid food days, valid weight days, daily intakes)
-3. **Smooth** — Apply Holt's linear exponential smoothing to weight data
-4. **Measure** — Calculate observed TDEE and rate of change
-5. **Assess Evidence** — Evaluate evidence sufficiency and confidence
-6. **Calculate Recommendation** — Determine calorie target adjustment
-7. **Explain** — Build explanation/reasoning
-8. **Await Confirmation** — Return structured output for frontend
+1. **Collect** — Gather raw weight logs, meal logs, activity logs, and profile data
+2. **Validate** — Filter valid food days, valid weight days, and daily intakes
+3. **Smooth** — Apply Holt's linear exponential smoothing to body-weight data
+4. **Measure** — Estimate observed TDEE and rate of weight change
+5. **Assess Evidence** — Evaluate logging density, sample sufficiency, and confidence
+6. **Calculate Recommendation** — Compute proportional calorie adjustment
+7. **Explain** — Attach structured reason codes and human-readable explanations
+8. **Await Confirmation** — Return structured check-in output for user approval
 
 ### Reason Codes
 
-Structured reason codes explain why a specific recommendation was made:
-
 | Reason Code | Description |
-|-------------|-------------|
+|---|---|
 | `TREND_BELOW_TARGET` | Weight loss exceeds target rate; calorie increase recommended |
 | `TREND_ABOVE_TARGET` | Weight gain exceeds target rate; calorie decrease recommended |
 | `TREND_ON_TARGET` | Progress is on track; no change needed |
-| `INSUFFICIENT_DATA` | Not enough data for recommendation (less than 7 days) |
+| `INSUFFICIENT_DATA` | Not enough data for recommendation (< 7 days) |
 | `LOW_ADHERENCE` | Logging frequency too low for reliable adaptation |
 | `COOLDOWN_ACTIVE` | Recent adjustment applied; waiting 14-day cooldown |
 | `KEEP_CURRENT_TARGET` | Evidence not sufficient for change; maintaining current targets |
 | `MAINTENANCE_IN_BAND` | Weight stable within maintenance tolerance (±0.1 kg/week) |
-| `RECOMP_INSUFFICIENT_SIGNALS` | RECOMP mode lacks sufficient multi-signal data |
+| `RECOMP_INSUFFICIENT_SIGNALS` | `RECOMP` mode lacks sufficient multi-signal data |
 
 ### Evidence Status Levels
 
-Evidence status determines when recommendations are made:
-
 | Evidence Status | Criteria | Recommendation Ready |
-|-----------------|----------|---------------------|
+|---|---|---|
 | `INSUFFICIENT` | < 7 food days or < 3 weight days | No |
-| `CALIBRATING` | 7-13 food days | No |
+| `CALIBRATING` | 7–13 food days | No |
 | `LOW_ADHERENCE` | < 50% logging density | No |
 | `READY` | ≥ 21 food days, ≥ 10 weight days, ≥ 60% density | Yes |
 
 ### Key Algorithm Constants
 
-- **CALORIES_PER_KG**: 7700 kcal/kg (tissue caloric equivalent)
-- **ADJUSTMENT_COOLDOWN_DAYS**: 14 days
-- **MAINTENANCE_TOLERANCE_KG_PER_WEEK**: 0.1 kg/week
-- **TREND_WINDOW_DAYS**: 21 days
-- **EVALUATION_DAYS**: 28 days
-- **MAX_WEEKLY_ADJUSTMENT_KCAL**: 150 kcal (proportional caps: 75/100/150 based on deviation)
+- **`CALORIES_PER_KG`**: `7700` kcal/kg
+- **`ADJUSTMENT_COOLDOWN_DAYS`**: `14` days
+- **`MAINTENANCE_TOLERANCE_KG_PER_WEEK`**: `0.1` kg/week
+- **`TREND_WINDOW_DAYS`**: `21` days
+- **`EVALUATION_DAYS`**: `28` days
+- **`MAX_WEEKLY_ADJUSTMENT_KCAL`**: `150` kcal (proportional tiers: 75 / 100 / 150)
 
 ### Implementation Files
 
 | File | Purpose |
-|------|---------|
+|---|---|
 | `src/modules/adaptive/adaptiveLoop.js` | Formalised 8-phase adaptive loop |
-| `src/modules/adaptive/adaptive.service.js` | Service layer (thin wrapper) |
+| `src/modules/adaptive/adaptive.service.js` | Service layer wrapper |
 | `src/modules/adaptive/algorithms/energyBalance.js` | Weight-velocity to energy conversion |
 | `src/modules/adaptive/algorithms/calorieCalculator.js` | Centralised calorie calculations |
 | `src/modules/adaptive/algorithms/weightSmoothing.js` | Holt's linear exponential smoothing |
 | `src/modules/adaptive/algorithms/confidenceModel.js` | Bayesian confidence and evidence evaluation |
 | `src/modules/adaptive/algorithms/expenditureSolver.js` | TDEE calculation and safety floors |
 | `src/modules/adaptive/algorithms/adherenceEvaluator.js` | Logging adherence evaluation |
-| `src/modules/adaptive/algorithms/recompEvaluator.js` | RECOMP goal mode evaluation |
+| `src/modules/adaptive/algorithms/recompEvaluator.js` | `RECOMP` goal mode evaluation |
 | `src/modules/adaptive/algorithms/activityEvaluator.js` | Activity consistency evaluation |
+
+---
 
 ## Environment Variables
 
-Create a `.env` file in the root directory. The required variables are:
+Copy `.env.example` to `.env` and configure the following variables:
 
 ```env
 # Server
@@ -313,7 +376,7 @@ NODE_ENV=development
 # Database
 DATABASE_URL="postgresql://user:password@localhost:5432/gramgains?schema=public"
 
-# Supabase / pooled connections (optional)
+# Supabase / pooled connections (optional - needed for Prisma in serverless environments)
 # DIRECT_URL="postgresql://user:password@host:5432/postgres"
 
 # Authentication
@@ -322,14 +385,22 @@ BETTER_AUTH_URL="http://localhost:5000"
 
 # CORS
 FRONTEND_URL="http://localhost:3000"
+
+# Cloudinary (Meal Image Uploads)
+CLOUDINARY_CLOUD_NAME="your-cloud-name"
+CLOUDINARY_API_KEY="your-api-key"
+CLOUDINARY_API_SECRET="your-api-secret"
 ```
 
-## Setup Instructions
+---
+
+## Getting Started
 
 ### Prerequisites
-- Node.js v18 or higher
-- PostgreSQL v14 or higher
-- npm
+
+- **Node.js** v18+
+- **PostgreSQL** v14+
+- **npm**
 
 ### Installation
 
@@ -344,10 +415,10 @@ FRONTEND_URL="http://localhost:3000"
    npm install
    ```
 
-3. **Create and configure environment variables**
+3. **Configure environment variables**
    ```bash
    cp .env.example .env
-   # Edit .env with your actual values
+   # Update .env with your PostgreSQL, Better Auth, and Cloudinary credentials
    ```
 
 4. **Set up the database**
@@ -355,7 +426,7 @@ FRONTEND_URL="http://localhost:3000"
    # Generate Prisma client
    npm run prisma:generate
 
-   # Push schema to database (creates tables without migration history)
+   # Push schema to database (schema-push mode)
    npm run prisma:push
 
    # Seed initial data (optional)
@@ -366,125 +437,89 @@ FRONTEND_URL="http://localhost:3000"
    ```bash
    npm run dev
    ```
+   The API will be available at `http://localhost:5000` (health check at `GET /api/health`).
 
-   The API will be available at `http://localhost:5000`.
+---
 
 ## Available Scripts
 
 | Script | Description |
 |---|---|
-| `npm run dev` | Start development server with hot reload (nodemon) |
-| `npm start` | Start production server |
+| `npm run dev` | Start development server with hot reload (`nodemon`) |
+| `npm start` | Start production server (`node src/server.js`) |
+| `npm run build` | Generate Prisma client |
 | `npm run prisma:generate` | Regenerate Prisma client after schema changes |
-| `npm run prisma:push` | Push schema changes to the database |
-| `npm run prisma:seed` | Seed the database with initial data |
-| `npm run import:off` | Import Open Food Facts data (`prisma/openfoodfacts-import.js`) |
-| `npm run audit:food` | Run food database audit |
-| `npm run audit:food:strict` | Run strict food database audit |
-| `npm run test:audit` | Run audit tests |
-| `npm run test:search` | Run search functionality tests |
-| `npm run benchmark:search` | Benchmark search performance |
+| `npm run prisma:push` | Push schema changes directly to PostgreSQL |
+| `npm run prisma:seed` | Seed database with initial data |
+| `npm run import:off` | Import Open Food Facts dataset (`prisma/openfoodfacts-import.js`) |
+| `npm run audit:food` | Run food database quality audit |
+| `npm run audit:food:strict` | Run strict food database quality audit |
+| `npm run audit:fruits` | Run fruit database reference benchmark audit |
+| `npm test` | Run adaptive metabolic system test suite |
+| `npm run test:adaptive` | Run all adaptive system & phase tests |
+| `npm run test:audit` | Run audit rule unit tests |
+| `npm run test:search` | Run food search engine tests |
+| `npm run benchmark:search` | Benchmark food search performance |
+| `npm run analyze:logging` | Run food logging behaviour analysis script |
+| `npm run investigate:liquids` | Run liquid food unit investigation script |
 
-> **Note:** There is no npm script for INDB import. Run `node prisma/indb-import.js` directly.
+> **Note:** To import INDB data, run `node prisma/indb-import.js` directly.
+
+---
 
 ## Development Workflow
 
 ### Database Schema Changes
-1. Edit the relevant file in `prisma/schema/`
-2. Run `npm run prisma:generate` to update the Prisma client
-3. Run `npm run prisma:push` to apply changes to the database
-4. Test with the development server
+1. Edit the relevant schema file in `prisma/schema/`.
+2. Run `npm run prisma:generate` to update the Prisma client.
+3. Run `npm run prisma:push` to sync changes to PostgreSQL.
 
-> The project uses `prisma db push` (schema-push mode), not `prisma migrate`. There is no migration history folder.
+> This project uses `prisma db push` (schema-push mode) rather than `prisma migrate`.
 
-### Adding New Features
-1. Create a new directory in `src/modules/` following the existing pattern
-2. Define routes in `{module}.routes.js`
-3. Implement the controller in `{module}.controller.js`
-4. Add business logic in `{module}.service.js`
-5. Register the router in `src/app.js`
+### Adding a New Module
+1. Create a directory in `src/modules/<module-name>/`.
+2. Add `<module>.routes.js`, `<module>.controller.js`, and `<module>.service.js`.
+3. Register the router in `src/app.js` (with `requireAuth` if protected).
 
-### Data Import
-
-| Source | How to run |
-|---|---|
-| INDB (Indian Nutrient Database) | `node prisma/indb-import.js` |
-| Open Food Facts | `npm run import:off` |
-| Custom food items | `POST /api/food` endpoint |
-
-## Food Search Engine
-
-Located in `src/modules/food/food-search.engine.js`. Built specifically for Indian food data.
-
-**Two-phase search flow:**
-1. **DB phase** — `ILIKE` queries across `name`, `brand`, `genericName`, and `aliases` retrieve up to 2 000 candidates
-2. **Scoring phase** — JavaScript relevance engine ranks candidates using a weighted scoring model
-
-**Scoring model covers:**
-- Exact name / alias full-phrase matches (highest weight)
-- Indian-language prefix stripping on aliases (`"H. Kela"` → `"kela"`)
-- Brand constraint detection and boosting
-- Token-by-token matching across all fields with exact and prefix tiers
-- Layer-hierarchy preference (Layer 1 raw > Layer 2 prepared > Layer 3 branded)
-- Name conciseness penalty for overly verbose compound names
-
-**Result tiers:**
-- **Tier 1** — full-match candidates (all query tokens satisfied)
-- **Tier 2** — partial-match fallback (ranked by brand affinity and partial token coverage)
+---
 
 ## Testing
 
 ```bash
+npm test                    # Adaptive metabolic test suite
 npm run test:audit          # Audit rule tests
-npm run test:search         # Search engine tests
-npm run benchmark:search    # Search performance benchmarks
+npm run test:search         # Food search engine tests
+npm run benchmark:search    # Search latency & ranking benchmarks
 ```
+
+---
 
 ## Production Considerations
 
-### Security
-- Rotate `BETTER_AUTH_SECRET` — never use the default value in production
-- Set `FRONTEND_URL` to only the trusted frontend origin (CORS)
-- Use HTTPS
-- Consider rate limiting on public endpoints (e.g. `/api/food/search`)
+> **Reminder:** This codebase is no longer deployed in production. See [`gainsmap-backend`](https://github.com/purab107/gainsmap-backend) for the active production backend.
 
-### Performance
-- Enable PostgreSQL connection pooling (Supabase pooler or PgBouncer)
-- Monitor candidate set sizes in food search (the 2 000 candidate cap keeps response times predictable)
-- Add indexes if new query patterns emerge
+- **Security:** Rotate `BETTER_AUTH_SECRET`, restrict `FRONTEND_URL` to trusted origins, serve over HTTPS, and enforce rate limiting on public endpoints (`/api/food/search`, `/api/profile/check-email`).
+- **Performance:** Use PostgreSQL connection pooling (e.g., PgBouncer or Supabase pooler) and monitor candidate counts in food search.
+- **Observability:** Built-in HTTP request logging outputs method, path, status code, and response duration for every request.
 
-### Monitoring
-- Structured logging is built in — every request logs method, path, status, and duration
-- Track search response times and candidate counts for capacity planning
+---
 
 ## Troubleshooting
 
-**Database connection fails**
-- Confirm PostgreSQL is running
-- Verify `DATABASE_URL` format: `postgresql://user:password@host:port/dbname?schema=public`
-- Ensure the database exists and the user has the required permissions
+- **Database connection fails:** Verify PostgreSQL is running, check `DATABASE_URL` syntax, and ensure the target database exists.
+- **Prisma client out of date:** Run `npm run prisma:generate` after any edit in `prisma/schema/`.
+- **Unexpected search results:** Check `layer` and `category` query parameters (they act as hard filters) and profile with `npm run benchmark:search`.
 
-**Prisma client out of date**
-- Always run `npm run prisma:generate` after any schema change before starting the server
-
-**Search returning unexpected results**
-- Check the `layer` and `category` query parameters — they act as hard filters
-- Review candidate count: if `total` in the response is high, the query may be too broad
-- Run `npm run benchmark:search` to profile performance
+---
 
 ## Contributing
 
-1. Follow the existing module structure and naming conventions
-2. Add or update tests for any changed behaviour
-3. Update this README if API endpoints or environment variables change
-4. Run `npm run audit:food` before committing food data changes
-5. Keep commits focused — one logical change per commit
+1. Follow the existing module structure (`routes`, `controller`, `service`) and naming conventions.
+2. Add or update tests under `test/` for any behaviour changes.
+3. Run `npm test`, `npm run test:search`, and `npm run audit:food` before committing.
+
+---
 
 ## License
 
-[Specify your license here]
-
-GramGains Backend is a modular monolithic Node.js/Express application that serves as the core data layer for the GramGains calorie tracking platform. The system specializes in handling Indian food databases with support for vernacular languages, regional food prefixes, and culturally relevant nutritional tracking. The backend implements a sophisticated food search engine with relevance-based ranking, barcode scanning support, and comprehensive audit tools for maintaining data quality.
-
-## Technology Stack
-
+ISC / Private — Historical Archive (`gramgains-backend`).

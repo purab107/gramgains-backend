@@ -14,7 +14,7 @@ async function getDaily(req, res) {
 
 async function logMeal(req, res) {
   try {
-    const { date, mealType, foodId, servings, customWeightGrams, unitLabel } = req.body;
+    const { date, mealType, foodId, servings, customWeightGrams, unitLabel, displayQuantity, displayUnit } = req.body;
     if (!date || !mealType || !foodId) {
       return res.status(400).json({ success: false, message: 'Missing required fields (date, mealType, foodId)' });
     }
@@ -29,6 +29,8 @@ async function logMeal(req, res) {
         servings: servings !== undefined && servings !== null ? Number(servings) : 1,
         customWeightGrams: customWeightGrams !== undefined && customWeightGrams !== null ? Number(customWeightGrams) : undefined,
         unitLabel: unitLabel ? String(unitLabel) : undefined,
+        displayQuantity: displayQuantity !== undefined && displayQuantity !== null ? Number(displayQuantity) : undefined,
+        displayUnit: displayUnit !== undefined ? String(displayUnit) : undefined,
       },
       req.userId
     );
