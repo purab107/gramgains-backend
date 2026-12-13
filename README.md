@@ -1,13 +1,12 @@
 # GramGains Backend API
 
-> [!WARNING]
+> [!NOTE]
 > **Not in Production — Backend Migrated**
 >
 > This repository (`gramgains-backend`) is **no longer in production** and is maintained for historical reference only.
 >
 > All active backend development and production deployments have moved to **`gainsmap-backend`**:
 > - **GitHub Repository:** [https://github.com/purab107/gainsmap-backend](https://github.com/purab107/gainsmap-backend)
-> - **Local Workspace Path:** `D:\Projects\gainsmap\gainsmap-backend`
 
 ---
 
